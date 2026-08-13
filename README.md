@@ -1,10 +1,21 @@
 # Excel Merger
 
+**Live: https://fanzart-dev.github.io/excel-merger/**
+
 Upload multiple Excel workbooks, pick the sheets you want from each, and download them
 combined into a single `.xlsx`.
 
 Everything runs client-side — files are parsed and merged in the browser and never
-touch a server.
+touch a server. Nothing is uploaded, so the hosted version is safe to use with internal
+spreadsheets.
+
+## Deployment
+
+Pushing to `main` triggers [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml),
+which builds the app and publishes `dist/` to GitHub Pages. No other step is needed.
+
+Because it is served from a subpath, `vite.config.ts` sets `base: '/excel-merger/'` for
+builds only — renaming the repo means updating that value.
 
 ## Running it
 
