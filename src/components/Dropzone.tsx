@@ -38,11 +38,13 @@ export function Dropzone({ onFiles }: { onFiles: (files: File[]) => void }) {
       tabIndex={0}
       aria-label="Upload Excel files"
     >
-      <Upload />
-      <strong>
+      <span className="dropzone-icon">
+        <Upload />
+      </span>
+      <span className="headline">
         Drop Excel files here or <span className="browse">browse</span>
-      </strong>
-      <small>.xlsx, .xls, .xlsm, .xlsb and .csv — as many as you like</small>
+      </span>
+      <span className="formats">.xlsx, .xls, .xlsm, .xlsb and .csv — as many as you like</span>
       <input
         ref={inputRef}
         type="file"

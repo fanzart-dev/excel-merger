@@ -12,6 +12,8 @@ export interface ExcelFile {
   status: 'parsing' | 'ready' | 'error';
   error?: string;
   sheets: SheetInfo[];
+  /** false for legacy .xls/.xlsb/.csv, where only values can be recovered. */
+  stylesPreserved: boolean;
 }
 
 export type MergeMode = 'append' | 'multi';

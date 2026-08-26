@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dropzone } from './components/Dropzone';
 import { FileCard } from './components/FileCard';
 import { MergeOptions } from './components/MergeOptions';
-import { Download, Shield } from './components/icons';
+import { Alert, Check, Close, Download, Search, Shield, SheetIcon } from './components/icons';
 import { downloadBlob, forgetWorkbook, mergeSheets, parseFile } from './lib/excel';
 import type { ExcelFile, MergeSettings, SelectedSheet } from './types';
 
@@ -20,9 +20,32 @@ const DEFAULT_SETTINGS: MergeSettings = {
 export default function App() {
   const [files, setFiles] = useState<ExcelFile[]>([]);
   const [settings, setSettings] = useState<MergeSettings>(DEFAULT_SETTINGS);
+  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  const matches = (sheetName: string, q: string) => sheetName.toLowerCase().includes(q);
+
+  /**
+   * The search term drives selection: every sheet whose name matches is checked,
+   * everything else is cleared. It only re-runs when the term itself changes, so
+   * manual checkbox tweaks afterwards survive until the term is edited again.
+   */
+  useEffect(() => {
+    const q = query.trim().toLowerCase();
+    setFiles((prev) =>
+      prev.map((file) => ({
+        ...file,
+        sheets: file.sheets.map((s) => ({ ...s, selected: q ? matches(s.name, q) : false })),
+      })),
+    );
+  }, [query]);
+
+  // Files can finish parsing after a term was typed; read it from a ref so the
+  // async callback below doesn't capture a stale value.
+  const queryRef = useRef(query);
+  queryRef.current = query;
 
   const addFiles = useCallback((incoming: File[]) => {
     setError(null);
@@ -32,13 +55,19 @@ export default function App() {
       size: file.size,
       status: 'parsing',
       sheets: [],
+      stylesPreserved: true,
     }));
     setFiles((prev) => [...prev, ...pending]);
 
     incoming.forEach((file, i) => {
       const { id } = pending[i];
       parseFile(file, id).then((parsed) => {
-        setFiles((prev) => prev.map((f) => (f.id === id ? parsed : f)));
+        // Apply the active search term to sheets that arrive after it was typed.
+        const q = queryRef.current.trim().toLowerCase();
+        const next = q
+          ? { ...parsed, sheets: parsed.sheets.map((s) => ({ ...s, selected: matches(s.name, q) })) }
+          : parsed;
+        setFiles((prev) => prev.map((f) => (f.id === id ? next : f)));
       });
     });
   }, []);
@@ -83,6 +112,15 @@ export default function App() {
     [files],
   );
 
+  const matchCount = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return 0;
+    return files.reduce(
+      (n, f) => n + f.sheets.filter((s) => matches(s.name, q)).length,
+      0,
+    );
+  }, [files, query]);
+
   const parsing = files.some((f) => f.status === 'parsing');
   const readyFiles = files.filter((f) => f.status === 'ready').length;
 
@@ -106,7 +144,13 @@ export default function App() {
   };
 
   const summary = () => {
-    if (error) return <span className="error-text">{error}</span>;
+    if (error)
+      return (
+        <span className="error-text">
+          <Alert size={14} />
+          {error}
+        </span>
+      );
     if (busy) return `Merging… ${progress}%`;
     if (parsing) return 'Reading files…';
     if (selection.length === 0) return 'Select at least one sheet to continue.';
@@ -125,8 +169,15 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Excel Merger</h1>
-        <p>Combine sheets from multiple workbooks into one file.</p>
+        <div className="brand">
+          <span className="brand-mark">
+            <SheetIcon size={22} />
+          </span>
+          <div>
+            <h1>Excel Merger</h1>
+            <p className="tagline">Combine sheets from multiple workbooks into one file.</p>
+          </div>
+        </div>
         <span className="pill">
           <Shield />
           Everything runs in your browser — no uploads to a server
@@ -155,15 +206,60 @@ export default function App() {
         {files.length === 0 ? (
           <p className="empty-note">Sheets from your files will show up here.</p>
         ) : (
-          files.map((file) => (
-            <FileCard
-              key={file.id}
-              file={file}
-              onToggleSheet={toggleSheet}
-              onSetAll={setAllSheets}
-              onRemove={removeFile}
-            />
-          ))
+          <>
+            <div className="search-row">
+              <span className="search-icon">
+                <Search />
+              </span>
+              <input
+                type="text"
+                className="search-input"
+                placeholder="Search sheet name…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search sheet names across all files"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                  title="Clear search"
+                >
+                  <Close />
+                </button>
+              )}
+            </div>
+            {query.trim() && (
+              <p className={matchCount === 0 ? 'search-note none' : 'search-note'}>
+                {matchCount === 0 ? (
+                  <>
+                    <Alert size={14} />
+                    No sheet name contains “{query.trim()}”.
+                  </>
+                ) : (
+                  <>
+                    <Check size={13} />
+                    <span>
+                      Selected <strong>{matchCount}</strong> sheet{matchCount === 1 ? '' : 's'}{' '}
+                      matching “{query.trim()}”. Editing the search resets the selection.
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
+            {files.map((file) => (
+              <FileCard
+                key={file.id}
+                file={file}
+                query={query}
+                onToggleSheet={toggleSheet}
+                onSetAll={setAllSheets}
+                onRemove={removeFile}
+              />
+            ))}
+          </>
         )}
       </section>
 

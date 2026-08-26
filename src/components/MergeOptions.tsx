@@ -1,8 +1,35 @@
+import type { ReactNode } from 'react';
 import type { MergeSettings } from '../types';
+import { Check, StackIcon, TabsIcon } from './icons';
 
 interface Props {
   settings: MergeSettings;
   onChange: (patch: Partial<MergeSettings>) => void;
+}
+
+function Toggle({
+  checked,
+  onChange,
+  title,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  title: ReactNode;
+  hint?: ReactNode;
+}) {
+  return (
+    <label className="opt-row">
+      <span className="switch">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span className="track" />
+      </span>
+      <span className="opt-text">
+        <span className="opt-title">{title}</span>
+        {hint && <span className="hint">{hint}</span>}
+      </span>
+    </label>
+  );
 }
 
 export function MergeOptions({ settings, onChange }: Props) {
@@ -18,9 +45,18 @@ export function MergeOptions({ settings, onChange }: Props) {
             checked={isAppend}
             onChange={() => onChange({ mode: 'append' })}
           />
+          <span className="mode-check">
+            <Check />
+          </span>
+          <span className="mode-icon">
+            <StackIcon />
+          </span>
           <span>
             <span className="title">Single consolidated sheet</span>
-            <span className="desc">Stack the rows from every selected sheet into one worksheet.</span>
+            <span className="desc">
+              Stacks every selected sheet into one worksheet, keeping fonts, colours, row
+              heights and column widths.
+            </span>
           </span>
         </label>
 
@@ -31,9 +67,17 @@ export function MergeOptions({ settings, onChange }: Props) {
             checked={!isAppend}
             onChange={() => onChange({ mode: 'multi' })}
           />
+          <span className="mode-check">
+            <Check />
+          </span>
+          <span className="mode-icon">
+            <TabsIcon />
+          </span>
           <span>
             <span className="title">Multi-sheet workbook</span>
-            <span className="desc">Keep each sheet as its own tab, formatting intact.</span>
+            <span className="desc">
+              Keeps each sheet as its own tab, exactly as it looks in the original file.
+            </span>
           </span>
         </label>
       </div>
@@ -41,16 +85,12 @@ export function MergeOptions({ settings, onChange }: Props) {
       <div className="sub-options">
         {isAppend ? (
           <>
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={settings.preserveHeaders}
-                onChange={(e) => onChange({ preserveHeaders: e.target.checked })}
-              />
-              <span>
-                Preserve headers <span className="hint">— keep the first sheet's header, drop the rest</span>
-              </span>
-            </label>
+            <Toggle
+              checked={settings.preserveHeaders}
+              onChange={(v) => onChange({ preserveHeaders: v })}
+              title="Preserve headers"
+              hint="Keep the first sheet's header and drop it from the rest"
+            />
 
             {settings.preserveHeaders && (
               <div className="nested">
@@ -68,61 +108,46 @@ export function MergeOptions({ settings, onChange }: Props) {
               </div>
             )}
 
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={settings.addSourceFile}
-                onChange={(e) => onChange({ addSourceFile: e.target.checked })}
-              />
-              <span>
-                Add a <em>Source File</em> column
-              </span>
-            </label>
+            <Toggle
+              checked={settings.addSourceFile}
+              onChange={(v) => onChange({ addSourceFile: v })}
+              title="Add a Source File column"
+              hint="Trace every row back to the file it came from"
+            />
 
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={settings.addSourceSheet}
-                onChange={(e) => onChange({ addSourceSheet: e.target.checked })}
-              />
-              <span>
-                Add a <em>Source Sheet</em> column
-              </span>
-            </label>
+            <Toggle
+              checked={settings.addSourceSheet}
+              onChange={(v) => onChange({ addSourceSheet: v })}
+              title="Add a Source Sheet column"
+            />
 
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={settings.skipEmptyRows}
-                onChange={(e) => onChange({ skipEmptyRows: e.target.checked })}
-              />
-              <span>Skip blank rows</span>
-            </label>
+            <Toggle
+              checked={settings.skipEmptyRows}
+              onChange={(v) => onChange({ skipEmptyRows: v })}
+              title="Skip blank rows"
+            />
           </>
         ) : (
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={settings.prefixSheetNames}
-              onChange={(e) => onChange({ prefixSheetNames: e.target.checked })}
-            />
-            <span>
-              Prefix tab names with the file name{' '}
-              <span className="hint">— duplicates are auto-numbered either way</span>
-            </span>
-          </label>
+          <Toggle
+            checked={settings.prefixSheetNames}
+            onChange={(v) => onChange({ prefixSheetNames: v })}
+            title="Prefix tab names with the file name"
+            hint="Duplicate names are auto-numbered either way"
+          />
         )}
 
         <div className="name-row">
-          <label htmlFor="outName">Output file name</label>
-          <input
-            id="outName"
-            type="text"
-            value={settings.fileName}
-            placeholder="consolidated_export"
-            onChange={(e) => onChange({ fileName: e.target.value })}
-          />
-          <span className="hint">.xlsx</span>
+          <label htmlFor="outName">Output file</label>
+          <span className="field">
+            <input
+              id="outName"
+              type="text"
+              value={settings.fileName}
+              placeholder="consolidated_export"
+              onChange={(e) => onChange({ fileName: e.target.value })}
+            />
+            <span className="ext">.xlsx</span>
+          </span>
         </div>
       </div>
     </>
